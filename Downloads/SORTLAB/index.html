@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sort.lab — Sorting Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+<style>
+  /* ── Reset & Base ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0a0a0f;
+    --surface:  #12121a;
+    --panel:    #1a1a26;
+    --border:   #2a2a40;
+    --accent:   #7c3aed;
+    --accent2:  #06b6d4;
+    --accent3:  #f59e0b;
+    --red:      #ef4444;
+    --green:    #10b981;
+    --text:     #e2e8f0;
+    --muted:    #64748b;
+    --bar-base: #3b3b5c;
+    --bar-active: #7c3aed;
+    --bar-compare: #06b6d4;
+    --bar-sorted: #10b981;
+    --bar-min:  #f59e0b;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    overflow-x: hidden;
+  }
+
+  /* ── Background grid ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,58,237,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,58,237,.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Glow blobs ── */
+  .blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.18;
+  }
+  .blob-1 { width: 500px; height: 500px; background: #7c3aed; top: -150px; left: -150px; }
+  .blob-2 { width: 400px; height: 400px; background: #06b6d4; bottom: -100px; right: -100px; }
+
+  /* ── Layout ── */
+  .app {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 0 24px 40px;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28px 0 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 28px;
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.7rem;
+    letter-spacing: -1px;
+  }
+  .logo span { color: var(--accent); }
+
+  .badge {
+    font-size: .65rem;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* ── Main grid ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 20px;
+    flex: 1;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+  }
+
+  .panel-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: .75rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  /* Algo selector */
+  .algo-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .algo-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: .8rem;
+    cursor: pointer;
+    transition: all .2s;
+    text-align: left;
+    position: relative;
+    overflow: hidden;
+  }
+  .algo-btn::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent);
+    transform: scaleY(0);
+    transform-origin: center;
+    transition: transform .2s;
+  }
+  .algo-btn:hover { border-color: var(--accent); color: var(--text); }
+  .algo-btn.active {
+    border-color: var(--accent);
+    background: rgba(124,58,237,.15);
+    color: var(--text);
+  }
+  .algo-btn.active::before { transform: scaleY(1); }
+
+  .algo-icon { font-size: 1.1rem; }
+  .algo-name { font-weight: 700; }
+  .algo-tag {
+    margin-left: auto;
+    font-size: .6rem;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(124,58,237,.2);
+    color: var(--accent);
+  }
+
+  /* Complexity card */
+  .complexity-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .complexity-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .complexity-label {
+    font-size: .6rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+  .complexity-value {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: .85rem;
+    color: var(--accent2);
+  }
+  .complexity-value.bad { color: var(--accent3); }
+  .complexity-value.good { color: var(--green); }
+
+  .complexity-desc {
+    margin-top: 12px;
+    font-size: .72rem;
+    color: var(--muted);
+    line-height: 1.6;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+
+  /* Stats */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .stat-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+  }
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.4rem;
+    color: var(--text);
+    transition: color .3s;
+  }
+  .stat-label {
+    font-size: .6rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+
+  /* Legend */
+  .legend { display: flex; flex-direction: column; gap: 7px; }
+  .legend-item { display: flex; align-items: center; gap: 10px; font-size: .72rem; color: var(--muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+  /* ── Right column ── */
+  .right-col { display: flex; flex-direction: column; gap: 16px; }
+
+  /* Controls bar */
+  .controls-bar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .control-label {
+    font-size: .65rem;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: none;
+    font-family: 'Space Mono', monospace;
+    font-size: .78rem;
+    cursor: pointer;
+    transition: all .2s;
+    font-weight: 700;
+    letter-spacing: .5px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #6d28d9; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent2); color: var(--accent2); }
+  .btn-danger {
+    background: rgba(239,68,68,.1);
+    color: var(--red);
+    border: 1px solid rgba(239,68,68,.3);
+  }
+  .btn-danger:hover { background: rgba(239,68,68,.2); }
+
+  .btn:disabled { opacity: .4; cursor: not-allowed; transform: none !important; }
+
+  /* Speed control */
+  .speed-btns { display: flex; gap: 4px; }
+  .speed-btn {
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: .7rem;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .speed-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+  .speed-btn.active { background: rgba(6,182,212,.15); border-color: var(--accent2); color: var(--accent2); }
+
+  /* Divider */
+  .ctrl-divider {
+    width: 1px; height: 32px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  /* Input area */
+  .input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex: 1;
+    min-width: 200px;
+  }
+
+  .array-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 14px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: .75rem;
+    outline: none;
+    transition: border-color .2s;
+    min-width: 0;
+  }
+  .array-input:focus { border-color: var(--accent); }
+  .array-input::placeholder { color: var(--muted); }
+
+  /* ── Visualizer canvas ── */
+  .viz-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 380px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .viz-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .current-algo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.15rem;
+    color: var(--text);
+  }
+  .current-algo span { color: var(--accent); }
+
+  .status-pill {
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: .68rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 700;
+    transition: all .3s;
+  }
+  .status-idle { background: rgba(100,116,139,.15); color: var(--muted); border: 1px solid var(--border); }
+  .status-running { background: rgba(124,58,237,.15); color: var(--accent); border: 1px solid rgba(124,58,237,.4);
+    animation: pulse-border 1.5s infinite; }
+  .status-done { background: rgba(16,185,129,.15); color: var(--green); border: 1px solid rgba(16,185,129,.4); }
+
+  @keyframes pulse-border {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(124,58,237,.3); }
+    50% { box-shadow: 0 0 0 6px rgba(124,58,237,0); }
+  }
+
+  /* Bars */
+  .bars-container {
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    min-height: 280px;
+    padding: 0 4px;
+    position: relative;
+  }
+
+  .bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    gap: 4px;
+    position: relative;
+  }
+
+  .bar {
+    width: 100%;
+    border-radius: 4px 4px 0 0;
+    transition: height .1s ease, background .15s ease;
+    background: var(--bar-base);
+    position: relative;
+    min-height: 6px;
+  }
+
+  .bar-label {
+    font-size: clamp(.45rem, 1.2vw, .65rem);
+    color: var(--muted);
+    text-align: center;
+    transition: color .15s;
+    white-space: nowrap;
+  }
+
+  .bar.active    { background: var(--bar-active); box-shadow: 0 0 12px rgba(124,58,237,.5); }
+  .bar.compare   { background: var(--bar-compare); box-shadow: 0 0 12px rgba(6,182,212,.5); }
+  .bar.sorted    { background: var(--bar-sorted); }
+  .bar.minimum   { background: var(--bar-min); box-shadow: 0 0 12px rgba(245,158,11,.5); }
+  .bar.swapping  { background: var(--red); box-shadow: 0 0 14px rgba(239,68,68,.5); }
+
+  /* Completion flash */
+  @keyframes sorted-sweep {
+    from { background: var(--bar-active); }
+    to   { background: var(--bar-sorted); }
+  }
+
+  /* Progress bar */
+  .progress-track {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 16px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    width: 0%;
+    transition: width .2s;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .sidebar { display: grid; grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 600px) {
+    .sidebar { grid-template-columns: 1fr; }
+    .controls-bar { flex-direction: column; align-items: stretch; }
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-size: .78rem;
+    z-index: 999;
+    transition: transform .35s cubic-bezier(.34,1.56,.64,1);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Number hover tooltip on bar */
+  .bar:hover::after {
+    content: attr(data-val);
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--accent);
+    color: #fff;
+    font-size: .6rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<div class="app">
+  <!-- HEADER -->
+  <header>
+    <div class="logo">Sort<span>.</span>lab</div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="font-size:.7rem;color:var(--muted);">Sorting Algorithm Visualizer</div>
+      <div class="badge">v1.0</div>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+      <!-- Algorithm picker -->
+      <div class="panel">
+        <div class="panel-title">Algorithm</div>
+        <div class="algo-grid">
+          <button class="algo-btn active" data-algo="bubble" onclick="selectAlgo('bubble')">
+            <span class="algo-icon">🫧</span>
+            <span>
+              <div class="algo-name">Bubble Sort</div>
+            </span>
+            <span class="algo-tag">O(n²)</span>
+          </button>
+          <button class="algo-btn" data-algo="insertion" onclick="selectAlgo('insertion')">
+            <span class="algo-icon">📌</span>
+            <span>
+              <div class="algo-name">Insertion Sort</div>
+            </span>
+            <span class="algo-tag">O(n²)</span>
+          </button>
+          <button class="algo-btn" data-algo="selection" onclick="selectAlgo('selection')">
+            <span class="algo-icon">🎯</span>
+            <span>
+              <div class="algo-name">Selection Sort</div>
+            </span>
+            <span class="algo-tag">O(n²)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Complexity -->
+      <div class="panel" id="complexity-panel">
+        <div class="panel-title">Complexity</div>
+        <div class="complexity-grid">
+          <div class="complexity-item">
+            <div class="complexity-label">Best Case</div>
+            <div class="complexity-value good" id="cx-best">O(n)</div>
+          </div>
+          <div class="complexity-item">
+            <div class="complexity-label">Average</div>
+            <div class="complexity-value bad" id="cx-avg">O(n²)</div>
+          </div>
+          <div class="complexity-item">
+            <div class="complexity-label">Worst Case</div>
+            <div class="complexity-value bad" id="cx-worst">O(n²)</div>
+          </div>
+          <div class="complexity-item">
+            <div class="complexity-label">Space</div>
+            <div class="complexity-value good" id="cx-space">O(1)</div>
+          </div>
+        </div>
+        <div class="complexity-desc" id="cx-desc">
+          Repeatedly swaps adjacent elements if they are in the wrong order. Simple but slow on large arrays.
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="panel">
+        <div class="panel-title">Live Stats</div>
+        <div class="stats-grid">
+          <div class="stat-item">
+            <div class="stat-value" id="stat-comps">0</div>
+            <div class="stat-label">Comparisons</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-value" id="stat-swaps">0</div>
+            <div class="stat-label">Swaps</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-value" id="stat-time">0ms</div>
+            <div class="stat-label">Time</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-value" id="stat-size">—</div>
+            <div class="stat-label">Array Size</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="panel">
+        <div class="panel-title">Legend</div>
+        <div class="legend">
+          <div class="legend-item">
+            <div class="legend-dot" style="background:var(--bar-base)"></div>Unsorted element
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:var(--bar-active)"></div>Active / being moved
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:var(--bar-compare)"></div>Being compared
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:var(--bar-min)"></div>Current minimum
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:var(--red)"></div>Swapping
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:var(--bar-sorted)"></div>Sorted ✓
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- RIGHT COLUMN -->
+    <div class="right-col">
+      <!-- Controls -->
+      <div class="controls-bar">
+        <!-- Custom input -->
+        <div class="input-row">
+          <input class="array-input" id="array-input"
+            placeholder="Custom array: 64, 34, 25, 12, 22, 11, 90" />
+          <button class="btn btn-secondary" onclick="loadCustomArray()" title="Load custom array">Load</button>
+        </div>
+
+        <div class="ctrl-divider"></div>
+
+        <!-- Random gen -->
+        <div class="control-group">
+          <span class="control-label">Size</span>
+          <select id="size-select" class="speed-btn" style="padding:7px 10px;cursor:pointer;">
+            <option value="10">10</option>
+            <option value="20" selected>20</option>
+            <option value="30">30</option>
+            <option value="50">50</option>
+          </select>
+          <button class="btn btn-secondary" onclick="generateRandom()" id="btn-gen">🎲 Random</button>
+        </div>
+
+        <div class="ctrl-divider"></div>
+
+        <!-- Speed -->
+        <div class="control-group">
+          <span class="control-label">Speed</span>
+          <div class="speed-btns">
+            <button class="speed-btn" onclick="setSpeed(0.5)">0.5×</button>
+            <button class="speed-btn active" onclick="setSpeed(1)">1×</button>
+            <button class="speed-btn" onclick="setSpeed(2)">2×</button>
+            <button class="speed-btn" onclick="setSpeed(5)">5×</button>
+            <button class="speed-btn" onclick="setSpeed(10)">10×</button>
+          </div>
+        </div>
+
+        <div class="ctrl-divider"></div>
+
+        <!-- Actions -->
+        <div class="control-group" style="gap:8px;">
+          <button class="btn btn-primary" id="btn-sort" onclick="startSort()">▶ Sort</button>
+          <button class="btn btn-danger" id="btn-stop" onclick="stopSort()" disabled>■ Stop</button>
+          <button class="btn btn-secondary" onclick="resetViz()" id="btn-reset">↺ Reset</button>
+        </div>
+      </div>
+
+      <!-- Visualizer -->
+      <div class="viz-panel">
+        <div class="viz-header">
+          <div class="current-algo" id="viz-title">
+            <span id="algo-name-display">Bubble</span> Sort
+          </div>
+          <div class="status-pill status-idle" id="status-pill">Idle</div>
+        </div>
+
+        <div class="bars-container" id="bars-container"></div>
+
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let array = [];
+let animFrames = [];
+let sortRunning = false;
+let stopRequested = false;
+let speedMultiplier = 1;
+let currentAlgo = 'bubble';
+let comparisons = 0, swaps = 0;
+let startTime = null;
+let timerInterval = null;
+
+const BASE_DELAY = 300; // ms at 1x
+
+const COMPLEXITIES = {
+  bubble:    { best: 'O(n)', avg: 'O(n²)', worst: 'O(n²)', space: 'O(1)',
+               bestClass: 'good', avgClass: 'bad', worstClass: 'bad', spaceClass: 'good',
+               desc: 'Repeatedly swaps adjacent elements if they are in the wrong order. Simple but inefficient on large arrays.' },
+  insertion: { best: 'O(n)', avg: 'O(n²)', worst: 'O(n²)', space: 'O(1)',
+               bestClass: 'good', avgClass: 'bad', worstClass: 'bad', spaceClass: 'good',
+               desc: 'Builds the sorted array one element at a time by inserting each into its correct position. Efficient for small or nearly-sorted arrays.' },
+  selection: { best: 'O(n²)', avg: 'O(n²)', worst: 'O(n²)', space: 'O(1)',
+               bestClass: 'bad', avgClass: 'bad', worstClass: 'bad', spaceClass: 'good',
+               desc: 'Finds the minimum element and places it at the front, repeating for each position. Minimises swaps but always O(n²).' },
+};
+
+const ALGO_NAMES = { bubble: 'Bubble', insertion: 'Insertion', selection: 'Selection' };
+
+// ── Init ───────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  generateRandom();
+});
+
+// ── Algorithm selection ────────────────────────────────────────────────────
+function selectAlgo(algo) {
+  if (sortRunning) return;
+  currentAlgo = algo;
+  document.querySelectorAll('.algo-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`[data-algo="${algo}"]`).classList.add('active');
+
+  const cx = COMPLEXITIES[algo];
+  el('cx-best').textContent   = cx.best;
+  el('cx-avg').textContent    = cx.avg;
+  el('cx-worst').textContent  = cx.worst;
+  el('cx-space').textContent  = cx.space;
+  el('cx-best').className     = `complexity-value ${cx.bestClass}`;
+  el('cx-avg').className      = `complexity-value ${cx.avgClass}`;
+  el('cx-worst').className    = `complexity-value ${cx.worstClass}`;
+  el('cx-space').className    = `complexity-value ${cx.spaceClass}`;
+  el('cx-desc').textContent   = cx.desc;
+  el('algo-name-display').textContent = ALGO_NAMES[algo];
+}
+
+// ── Array generation ───────────────────────────────────────────────────────
+function generateRandom() {
+  if (sortRunning) return;
+  const size = parseInt(el('size-select').value);
+  array = Array.from({ length: size }, () => Math.floor(Math.random() * 95) + 5);
+  renderBars(array);
+  resetStats();
+  setStatus('idle');
+  showToast(`Generated random array of ${size} elements`);
+}
+
+function loadCustomArray() {
+  if (sortRunning) return;
+  const raw = el('array-input').value.trim();
+  if (!raw) { showToast('Please enter numbers first'); return; }
+  const parsed = raw.split(/[\s,]+/).map(Number).filter(n => !isNaN(n) && n > 0);
+  if (parsed.length < 2) { showToast('Enter at least 2 valid numbers'); return; }
+  if (parsed.length > 60) { showToast('Max 60 elements allowed'); return; }
+  const max = Math.max(...parsed);
+  // Normalise if values are huge
+  array = parsed;
+  renderBars(array);
+  resetStats();
+  setStatus('idle');
+  showToast(`Loaded ${array.length} elements`);
+}
+
+// ── Render ─────────────────────────────────────────────────────────────────
+function renderBars(arr, highlights = {}) {
+  const container = el('bars-container');
+  const max = Math.max(...arr, 1);
+  const showLabels = arr.length <= 30;
+
+  container.innerHTML = '';
+  arr.forEach((val, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'bar-wrap';
+
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.dataset.val = val;
+    const pct = (val / max) * 100;
+    bar.style.height = `${Math.max(pct, 3)}%`;
+
+    if (highlights.active?.includes(i))  bar.classList.add('active');
+    if (highlights.compare?.includes(i)) bar.classList.add('compare');
+    if (highlights.sorted?.includes(i))  bar.classList.add('sorted');
+    if (highlights.minimum?.includes(i)) bar.classList.add('minimum');
+    if (highlights.swapping?.includes(i)) bar.classList.add('swapping');
+
+    wrap.appendChild(bar);
+
+    if (showLabels) {
+      const lbl = document.createElement('div');
+      lbl.className = 'bar-label';
+      lbl.textContent = val;
+      if (highlights.active?.includes(i)) lbl.style.color = 'var(--accent)';
+      if (highlights.sorted?.includes(i)) lbl.style.color = 'var(--green)';
+      wrap.appendChild(lbl);
+    }
+
+    container.appendChild(wrap);
+  });
+
+  el('stat-size').textContent = arr.length;
+}
+
+function updateProgress(step, total) {
+  el('progress-fill').style.width = `${Math.round((step / total) * 100)}%`;
+}
+
+// ── Sorting orchestration ──────────────────────────────────────────────────
+async function startSort() {
+  if (sortRunning) return;
+  if (array.length === 0) { showToast('Generate or enter an array first'); return; }
+
+  sortRunning = true;
+  stopRequested = false;
+  comparisons = 0; swaps = 0;
+  el('stat-comps').textContent = '0';
+  el('stat-swaps').textContent = '0';
+  el('stat-time').textContent  = '0ms';
+
+  setStatus('running');
+  el('btn-sort').disabled  = true;
+  el('btn-stop').disabled  = false;
+  el('btn-gen').disabled   = true;
+  el('btn-reset').disabled = true;
+
+  startTime = Date.now();
+  timerInterval = setInterval(() => {
+    el('stat-time').textContent = `${Date.now() - startTime}ms`;
+  }, 50);
+
+  const arr = [...array];
+
+  try {
+    if (currentAlgo === 'bubble')    await bubbleSort(arr);
+    if (currentAlgo === 'insertion') await insertionSort(arr);
+    if (currentAlgo === 'selection') await selectionSort(arr);
+
+    if (!stopRequested) {
+      array = arr;
+      await sweepSorted(arr);
+      setStatus('done');
+      showToast('✓ Sorting complete!');
+    }
+  } finally {
+    clearInterval(timerInterval);
+    sortRunning = false;
+    el('btn-sort').disabled  = false;
+    el('btn-stop').disabled  = true;
+    el('btn-gen').disabled   = false;
+    el('btn-reset').disabled = false;
+    el('stat-time').textContent = `${Date.now() - startTime}ms`;
+    el('progress-fill').style.width = stopRequested ? '0%' : '100%';
+  }
+}
+
+function stopSort() {
+  stopRequested = true;
+  clearInterval(timerInterval);
+  setStatus('idle');
+  renderBars(array);
+  el('btn-stop').disabled = true;
+  el('progress-fill').style.width = '0%';
+  showToast('Stopped');
+}
+
+function resetViz() {
+  if (sortRunning) return;
+  renderBars(array);
+  resetStats();
+  setStatus('idle');
+  el('progress-fill').style.width = '0%';
+}
+
+// ── Bubble Sort ────────────────────────────────────────────────────────────
+async function bubbleSort(arr) {
+  const n = arr.length;
+  const total = (n * (n - 1)) / 2;
+  let step = 0;
+
+  for (let i = 0; i < n - 1; i++) {
+    let swapped = false;
+    for (let j = 0; j < n - i - 1; j++) {
+      if (stopRequested) return;
+
+      comparisons++;
+      el('stat-comps').textContent = comparisons;
+      renderBars(arr, { active: [j, j + 1], sorted: range(n - i, n) });
+      await delay();
+
+      if (arr[j] > arr[j + 1]) {
+        renderBars(arr, { swapping: [j, j + 1], sorted: range(n - i, n) });
+        await delay(0.5);
+        [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]];
+        swaps++;
+        el('stat-swaps').textContent = swaps;
+        swapped = true;
+      }
+      step++;
+      updateProgress(step, total);
+    }
+    if (!swapped) break;
+  }
+}
+
+// ── Insertion Sort ─────────────────────────────────────────────────────────
+async function insertionSort(arr) {
+  const n = arr.length;
+
+  for (let i = 1; i < n; i++) {
+    if (stopRequested) return;
+    const key = arr[i];
+    let j = i - 1;
+
+    renderBars(arr, { active: [i], sorted: range(0, i) });
+    await delay();
+
+    while (j >= 0 && arr[j] > key) {
+      if (stopRequested) return;
+      comparisons++;
+      el('stat-comps').textContent = comparisons;
+
+      renderBars(arr, { active: [j + 1], compare: [j], sorted: range(0, j) });
+      await delay();
+
+      arr[j + 1] = arr[j];
+      swaps++;
+      el('stat-swaps').textContent = swaps;
+      j--;
+    }
+    arr[j + 1] = key;
+    updateProgress(i, n - 1);
+  }
+}
+
+// ── Selection Sort ─────────────────────────────────────────────────────────
+async function selectionSort(arr) {
+  const n = arr.length;
+
+  for (let i = 0; i < n - 1; i++) {
+    if (stopRequested) return;
+    let minIdx = i;
+
+    renderBars(arr, { minimum: [minIdx], sorted: range(0, i) });
+    await delay();
+
+    for (let j = i + 1; j < n; j++) {
+      if (stopRequested) return;
+      comparisons++;
+      el('stat-comps').textContent = comparisons;
+
+      renderBars(arr, { compare: [j], minimum: [minIdx], sorted: range(0, i), active: [i] });
+      await delay();
+
+      if (arr[j] < arr[minIdx]) minIdx = j;
+    }
+
+    if (minIdx !== i) {
+      renderBars(arr, { swapping: [i, minIdx], sorted: range(0, i) });
+      await delay(0.5);
+      [arr[i], arr[minIdx]] = [arr[minIdx], arr[i]];
+      swaps++;
+      el('stat-swaps').textContent = swaps;
+    }
+    updateProgress(i + 1, n - 1);
+  }
+}
+
+// ── Sorted sweep animation ─────────────────────────────────────────────────
+async function sweepSorted(arr) {
+  for (let i = 0; i < arr.length; i++) {
+    if (stopRequested) return;
+    renderBars(arr, { sorted: range(0, i + 1) });
+    await new Promise(r => setTimeout(r, Math.max(10, 300 / arr.length)));
+  }
+  renderBars(arr, { sorted: range(0, arr.length) });
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function delay(factor = 1) {
+  return new Promise(r => setTimeout(r, (BASE_DELAY / speedMultiplier) * factor));
+}
+
+function range(start, end) {
+  return Array.from({ length: end - start }, (_, i) => i + start);
+}
+
+function el(id) { return document.getElementById(id); }
+
+function setSpeed(s) {
+  speedMultiplier = s;
+  document.querySelectorAll('.speed-btn').forEach(b => {
+    b.classList.toggle('active', parseFloat(b.textContent) === s);
+  });
+}
+
+function resetStats() {
+  comparisons = 0; swaps = 0;
+  el('stat-comps').textContent = '0';
+  el('stat-swaps').textContent = '0';
+  el('stat-time').textContent  = '0ms';
+  el('stat-size').textContent  = array.length || '—';
+}
+
+function setStatus(state) {
+  const pill = el('status-pill');
+  pill.className = 'status-pill';
+  if (state === 'running') { pill.classList.add('status-running'); pill.textContent = 'Running'; }
+  if (state === 'done')    { pill.classList.add('status-done');    pill.textContent = 'Done ✓'; }
+  if (state === 'idle')    { pill.classList.add('status-idle');    pill.textContent = 'Idle'; }
+}
+
+let toastTimer;
+function showToast(msg) {
+  const t = el('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
